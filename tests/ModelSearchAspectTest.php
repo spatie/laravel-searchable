@@ -109,6 +109,58 @@ class ModelSearchAspectTest extends TestCase
     }
 
     #[Test]
+    public function it_can_search_multiple_words_with_escaping_and_mixed_attributes()
+    {
+        $term = '100% under_score back\\slash ÉCOLE';
+
+        $percent = TestModel::createWithName('a 100% match');
+        $underscore = TestModel::createWithName('an under_score match');
+        $backslash = TestModel::createWithName('a back\\slash match');
+        $unicode = TestModel::createWithName('une école');
+        $exact = TestModel::createWithNameAndLastName('exact', $term);
+        $otherAttribute = TestModel::create(['name' => 'reserved', 'where' => 'under_score']);
+
+        TestModel::createWithName('a 100X match');
+        TestModel::createWithName('an underXscore match');
+        TestModel::createWithName('a backslash match');
+        TestModel::createWithNameAndLastName('not exact', 'under_score');
+
+        TestModel::query()->update(['active' => true]);
+        TestModel::createWithName('inactive 100%');
+
+        $searchAspect = ModelSearchAspect::forModel(TestModel::class)
+            ->addSearchableAttribute('name')
+            ->addExactSearchableAttribute('last_name')
+            ->addSearchableAttribute('where')
+            ->active();
+
+        $this->assertEqualsCanonicalizing(
+            [$percent->id, $underscore->id, $backslash->id, $unicode->id, $exact->id, $otherAttribute->id],
+            $searchAspect->getResults($term)->modelKeys()
+        );
+    }
+
+    #[Test]
+    public function it_can_build_a_partial_search_with_many_words_without_excessive_cpu_time()
+    {
+        $searchAspect = ModelSearchAspect::forModel(TestModel::class, 'name');
+        $term = str_repeat('word ', 15999).'last';
+        $start = microtime(true);
+
+        $queries = DB::pretend(function () use ($searchAspect, $term) {
+            $searchAspect->getResults($term);
+        });
+
+        $elapsed = microtime(true) - $start;
+
+        $this->assertCount(32000, $queries[0]['bindings']);
+        $this->assertSame('%word%', $queries[0]['bindings'][0]);
+        $this->assertSame('%last%', $queries[0]['bindings'][31998]);
+        $this->assertSame('\\', $queries[0]['bindings'][31999]);
+        $this->assertLessThan(5, $elapsed);
+    }
+
+    #[Test]
     public function it_can_build_an_eloquent_query_to_eager_load_relationships()
     {
         $model = TestModel::createWithName('john');

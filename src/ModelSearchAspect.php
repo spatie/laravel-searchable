@@ -131,14 +131,20 @@ class ModelSearchAspect extends SearchAspect
                 }
 
                 $sql = "LOWER({$query->getGrammar()->wrap($attribute->getAttribute())}) LIKE ? ESCAPE ?";
+                $fragments = [];
+                $bindings = [];
 
                 foreach ($searchTerms as $searchTerm) {
                     $searchTerm = mb_strtolower($searchTerm, 'UTF8');
                     $searchTerm = str_replace("\\", $this->getBackslashByPdo(), $searchTerm);
                     $searchTerm = addcslashes($searchTerm, "%_");
 
-                    $query->orWhereRaw($sql, ["%{$searchTerm}%", '\\']);
+                    $fragments[] = $sql;
+                    $bindings[] = "%{$searchTerm}%";
+                    $bindings[] = '\\';
                 }
+
+                $query->orWhereRaw(implode(' or ', $fragments), $bindings);
             }
         });
     }

@@ -2,6 +2,10 @@
 
 All notable changes to `laravel-searchable` will be documented in this file
 
+## 1.13.4 - 2026-12-03
+
+Fix excessive CPU usage when building partial searches with many words by batching query bindings. Thanks to Mohamed Irfan (@irfanm96) for privately reporting the issue and suggesting the fix.
+
 ## 1.13.3 - 2026-02-21
 
 Support Laravel 13
